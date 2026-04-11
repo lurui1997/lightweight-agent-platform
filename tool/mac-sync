@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CONFIG_FILE="${HOME}/.mac-sync.conf"
+
+# Load config
+if [[ ! -f "$CONFIG_FILE" ]]; then
+  echo "Error: config not found at $CONFIG_FILE"
+  echo "Run: cp $SCRIPT_DIR/config/mac-sync.conf ~/.mac-sync.conf and edit it."
+  exit 1
+fi
+source "$CONFIG_FILE"
+
+# Load modules
+source "$SCRIPT_DIR/modules/common.sh"
+source "$SCRIPT_DIR/modules/iterm.sh"
+source "$SCRIPT_DIR/modules/alfred.sh"
+source "$SCRIPT_DIR/modules/homebrew.sh"
+source "$SCRIPT_DIR/modules/dotfiles.sh"
+
+usage() {
+  cat <<EOF
+Usage: mac-sync <command>
+
+Commands:
+  push        Backup all configs and push to remote
+  pull        Pull from remote and restore all configs
+  status      Show last sync time and watcher status
+  watch       Start fswatch watcher (used by launchd)
+  install     Run install.sh
+  uninstall   Remove launchd jobs and symlinks
+
+EOF
+}
+
+case "${1:-}" in
+  push)       cmd_push ;;
+  pull)       cmd_pull ;;
+  status)     cmd_status ;;
+  watch)      cmd_watch ;;
+  install)    bash "$SCRIPT_DIR/install.sh" ;;
+  uninstall)  cmd_uninstall ;;
+  *)          usage; exit 1 ;;
+esac

@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(chmod +x /Users/dru/project/interest_project/claude/tool/mac-sync)",
+      "Bash(git init:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(bash -n mac-sync)",
+      "Bash(echo \"Syntax check exit code: $?\")",
+      "Bash(bash -n \"/Users/dru/project/interest_project/claude/tool/modules/common.sh\")",
+      "Bash(chmod +x /Users/dru/project/interest_project/claude/tool/install.sh)"
+    ]
+  }
+}
