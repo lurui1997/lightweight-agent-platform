@@ -1,0 +1,24 @@
+# 宿主机运行 Ollama（推荐更省 Docker 磁盘）：先本机 ollama pull，再只启动应用容器
+# 1) brew install ollama && ollama serve
+# 2) ollama pull llama3.2:3b
+# 3) docker-compose -f docker-compose.host-ollama.yml up --build -d
+# 打开 http://localhost:8788（避免与宿主机 npm run dev 默认 8787 冲突）
+
+services:
+  app:
+    build: .
+    ports:
+      - "8788:8787"
+    environment:
+      PORT: "8787"
+      AGENT_PLATFORM_DATA: /data
+      AGENT_DEFAULT_PROVIDER: ollama
+      OLLAMA_BASE_URL: http://host.docker.internal:11434/v1
+      OLLAMA_MODEL: ${OLLAMA_PULL_MODEL:-llama3.2:3b}
+    volumes:
+      - app_data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  app_data:
