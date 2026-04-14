@@ -1,0 +1,12 @@
+{
+  "name": "claude",
+  "private": true,
+  "scripts": {
+    "dev": "npm run dev --prefix src/agent-framework",
+    "deploy": "npm run deploy --prefix src/agent-framework",
+    "deploy:prod": "npm run deploy:prod --prefix src/agent-framework",
+    "build": "npm run build --prefix src/agent-framework",
+    "start": "npm run start --prefix src/agent-framework",
+    "typecheck": "npm run typecheck --prefix src/agent-framework"
+  }
+}

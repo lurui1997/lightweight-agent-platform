@@ -1,3 +1,4 @@
+import { nowCst8Iso, nowCst8IsoSeconds } from "./cst8.js";
 import { emitRunEvent } from "./eventBus.js";
 import { chatCompletion, frameworkTools } from "./llm.js";
 import { store } from "./store.js";
@@ -24,12 +25,8 @@ export function resolveHitl(runId: string, payload: HitlPayload) {
   }
 }
 
-function nowIso() {
-  return new Date().toISOString();
-}
-
 function ev(runId: string, step: number, type: RunEvent["type"], detail: Record<string, unknown>): RunEvent {
-  return { id: crypto.randomUUID(), runId, ts: nowIso(), step, type, detail };
+  return { id: crypto.randomUUID(), runId, ts: nowCst8Iso(), step, type, detail };
 }
 
 function skillCatalog(skills: Skill[]) {
@@ -48,14 +45,14 @@ function buildSystemPrompt(agent: AgentDefinition, skills: Skill[]) {
     "",
     "工具约定：",
     "- invoke_skill: 需要遵循某条技能全文时调用。",
-    "- request_human_input: 需要人类确认/额外信息时调用；在得到反馈前不要假设已批准。",
-    "- complete_turn: 给出最终答复时调用。",
+    "- request_human_input: 仅在确实缺关键信息、存在实质风险、或必须人工批准的操作时使用；不要用于可直接作答的事实、口算/简单计算、常识与一般问答。",
+    "- complete_turn: 给出最终答复时调用；能直接回答时应优先用本工具结束，而不是 request_human_input。",
   ].join("\n");
 }
 
 async function appendEvent(run: RunRecord, event: RunEvent) {
   run.events.push(event);
-  run.updatedAt = nowIso();
+  run.updatedAt = nowCst8IsoSeconds();
   await store.saveRun(run);
   emitRunEvent(event);
 }
@@ -70,6 +67,30 @@ function safeJsonParse(s: string): Record<string, unknown> {
 
 function runStatus(run: RunRecord): RunStatus {
   return run.status as RunStatus;
+}
+
+/** OpenAI 官方域名需要 API Key；本地 Ollama / 自建网关通常不需要。 */
+function likelyOpenAiHostedEndpoint(baseUrl: string): boolean {
+  try {
+    const host = new URL(baseUrl).hostname.toLowerCase();
+    return host === "openai.com" || host.endsWith(".openai.com");
+  } catch {
+    return /\bopenai\.com\b/i.test(baseUrl);
+  }
+}
+
+/**
+ * 服务启动时续跑仍标记为 queued/running 的记录（例如崩溃、重启或旧版本无 LLM 超时导致永久挂起）。
+ */
+export async function resumeStaleRunsOnStartup() {
+  const ids = await store.listRunIds();
+  for (const id of ids) {
+    const run = await store.getRun(id);
+    if (!run) continue;
+    if (run.status === "queued" || run.status === "running") {
+      void executeRun(id);
+    }
+  }
 }
 
 export async function executeRun(runId: string) {
@@ -111,8 +132,10 @@ export async function executeRun(runId: string) {
 
     for (let round = 0; round < agent.maxSteps; round++) {
       if (runStatus(run) === "completed") return;
-      if (!profile.apiKey && profile.baseUrl.includes("openai.com")) {
-        throw new Error("请在「模型配置」中填写 API Key，或使用自托管的无密钥网关。");
+      if (!profile.apiKey?.trim() && likelyOpenAiHostedEndpoint(profile.baseUrl)) {
+        throw new Error(
+          "当前 baseUrl 指向 OpenAI 官方接口，但未填写 API Key。若使用本地 Ollama，请在「模型配置」中将 baseUrl 改为 http://127.0.0.1:11434/v1（Docker 内访问宿主机可用 http://host.docker.internal:11434/v1），模型名与 ollama list 一致；若使用 OpenAI，请填写 API Key。"
+        );
       }
 
       await appendEvent(
@@ -204,7 +227,15 @@ export async function executeRun(runId: string) {
     await appendEvent(run, ev(runId, step, "run_failed", { error: run.error }));
   } catch (e) {
     run.status = "failed";
-    run.error = e instanceof Error ? e.message : String(e);
+    const raw = e instanceof Error ? e.message : String(e);
+    const name = e instanceof Error ? e.name : "";
+    const aborted =
+      name === "AbortError" ||
+      name === "TimeoutError" ||
+      /aborted|timeout|timed out/i.test(raw);
+    run.error = aborted
+      ? `LLM 请求超时或中断（${raw}）。可检查模型服务是否可达，或通过环境变量 LLM_REQUEST_TIMEOUT_MS（毫秒，默认 180000）调大超时。`
+      : raw;
     await appendEvent(run, ev(runId, step, "run_failed", { error: run.error }));
   }
 }

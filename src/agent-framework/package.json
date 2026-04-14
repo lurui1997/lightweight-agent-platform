@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k \"tsx watch server/index.ts\" \"vite --config web/vite.config.ts\"",
+    "dev": "OLLAMA_BASE_URL=http://127.0.0.1:11434/v1 OLLAMA_MODEL=llama3.2:3b concurrently -k \"tsx watch server/index.ts\" \"bash scripts/wait-and-vite.sh\"",
+    "deploy": "bash scripts/deploy.sh dev",
+    "deploy:prod": "bash scripts/deploy.sh prod",
     "build": "tsc -p tsconfig.server.json && vite build --config web/vite.config.ts",
     "start": "node dist/server/index.js",
     "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p web/tsconfig.json --noEmit"
@@ -25,6 +27,7 @@
     "react-dom": "^18.3.1",
     "tsx": "^4.19.3",
     "typescript": "^5.8.3",
-    "vite": "^6.2.5"
+    "vite": "^6.2.5",
+    "wait-on": "^9.0.5"
   }
 }

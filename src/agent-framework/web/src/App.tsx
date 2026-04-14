@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { apiGet, apiPost, apiPut } from "./api";
+import { formatCst8DateTime, nowCst8Iso } from "./cst8";
 
 type LlmProfile = {
   id: string;
@@ -237,7 +238,7 @@ export function App() {
                     <strong>{r.userMessage.slice(0, 80)}{r.userMessage.length > 80 ? "…" : ""}</strong>
                     <span className={pill(r.status)}>{r.status}</span>
                   </div>
-                  <div className="muted">{new Date(r.createdAt).toLocaleString()} · {r.id}</div>
+                  <div className="muted">{formatCst8DateTime(r.createdAt)} · {r.id}</div>
                 </button>
               ))}
             </div>
@@ -271,7 +272,7 @@ export function App() {
                   {events.map((ev) => (
                     <div key={ev.id} className="ev">
                       <div className="t">
-                        {ev.ts} · step {ev.step}
+                        {formatCst8DateTime(ev.ts)} · step {ev.step}
                       </div>
                       <div className="k">{ev.type}</div>
                       <pre className="pre">{JSON.stringify(ev.detail, null, 2)}</pre>
@@ -330,7 +331,7 @@ export function App() {
                     const next = [...profiles];
                     next[idx] = { ...p, baseUrl: e.target.value };
                     setProfiles(next);
-                  }} placeholder="https://api.openai.com/v1" />
+                  }} placeholder="http://127.0.0.1:11434/v1" />
                   <input style={{ flex: 1 }} value={p.model} onChange={(e) => {
                     const next = [...profiles];
                     next[idx] = { ...p, model: e.target.value };
@@ -363,9 +364,9 @@ export function App() {
                   {
                     id: `profile-${Math.random().toString(16).slice(2, 8)}`,
                     name: "新配置",
-                    baseUrl: "https://api.openai.com/v1",
+                    baseUrl: "http://127.0.0.1:11434/v1",
                     apiKey: "",
-                    model: "gpt-4o-mini",
+                    model: "llama3.2:3b",
                   },
                 ])
               }
@@ -386,12 +387,12 @@ export function App() {
                 <div className="row" style={{ width: "100%" }}>
                   <input style={{ flex: 1 }} value={s.id} onChange={(e) => {
                     const next = [...skills];
-                    next[idx] = { ...s, id: e.target.value, updatedAt: new Date().toISOString() };
+                    next[idx] = { ...s, id: e.target.value, updatedAt: nowCst8Iso() };
                     setSkills(next);
                   }} />
                   <input style={{ flex: 2 }} value={s.name} onChange={(e) => {
                     const next = [...skills];
-                    next[idx] = { ...s, name: e.target.value, updatedAt: new Date().toISOString() };
+                    next[idx] = { ...s, name: e.target.value, updatedAt: nowCst8Iso() };
                     setSkills(next);
                   }} />
                 </div>
@@ -400,7 +401,7 @@ export function App() {
                   value={s.description}
                   onChange={(e) => {
                     const next = [...skills];
-                    next[idx] = { ...s, description: e.target.value, updatedAt: new Date().toISOString() };
+                    next[idx] = { ...s, description: e.target.value, updatedAt: nowCst8Iso() };
                     setSkills(next);
                   }}
                 />
@@ -409,7 +410,7 @@ export function App() {
                   value={s.body}
                   onChange={(e) => {
                     const next = [...skills];
-                    next[idx] = { ...s, body: e.target.value, updatedAt: new Date().toISOString() };
+                    next[idx] = { ...s, body: e.target.value, updatedAt: nowCst8Iso() };
                     setSkills(next);
                   }}
                 />
@@ -431,7 +432,7 @@ export function App() {
                     name: "新技能",
                     description: "一句话描述",
                     body: "#技能正文（Markdown）\n",
-                    updatedAt: new Date().toISOString(),
+                    updatedAt: nowCst8Iso(),
                   },
                 ])
               }
@@ -452,19 +453,19 @@ export function App() {
                 <div className="row" style={{ width: "100%" }}>
                   <input style={{ flex: 1 }} value={a.id} onChange={(e) => {
                     const next = [...agents];
-                    next[idx] = { ...a, id: e.target.value, updatedAt: new Date().toISOString() };
+                    next[idx] = { ...a, id: e.target.value, updatedAt: nowCst8Iso() };
                     setAgents(next);
                   }} />
                   <input style={{ flex: 2 }} value={a.name} onChange={(e) => {
                     const next = [...agents];
-                    next[idx] = { ...a, name: e.target.value, updatedAt: new Date().toISOString() };
+                    next[idx] = { ...a, name: e.target.value, updatedAt: nowCst8Iso() };
                     setAgents(next);
                   }} />
                   <select
                     value={a.profileId}
                     onChange={(e) => {
                       const next = [...agents];
-                      next[idx] = { ...a, profileId: e.target.value, updatedAt: new Date().toISOString() };
+                      next[idx] = { ...a, profileId: e.target.value, updatedAt: nowCst8Iso() };
                       setAgents(next);
                     }}
                   >
@@ -483,7 +484,7 @@ export function App() {
                       next[idx] = {
                         ...a,
                         maxSteps: Number(e.target.value || 1),
-                        updatedAt: new Date().toISOString(),
+                        updatedAt: nowCst8Iso(),
                       };
                       setAgents(next);
                     }}
@@ -494,7 +495,7 @@ export function App() {
                   value={a.systemPrompt}
                   onChange={(e) => {
                     const next = [...agents];
-                    next[idx] = { ...a, systemPrompt: e.target.value, updatedAt: new Date().toISOString() };
+                    next[idx] = { ...a, systemPrompt: e.target.value, updatedAt: nowCst8Iso() };
                     setAgents(next);
                   }}
                 />
@@ -517,7 +518,7 @@ export function App() {
                             next[idx] = {
                               ...next[idx],
                               skillIds: Array.from(ids),
-                              updatedAt: new Date().toISOString(),
+                              updatedAt: nowCst8Iso(),
                             };
                             setAgents(next);
                           }}
@@ -547,7 +548,7 @@ export function App() {
                     profileId: profiles[0]?.id ?? "default",
                     skillIds: [],
                     maxSteps: 12,
-                    updatedAt: new Date().toISOString(),
+                    updatedAt: nowCst8Iso(),
                   },
                 ])
               }

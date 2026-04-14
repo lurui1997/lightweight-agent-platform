@@ -12,7 +12,6 @@ services:
     environment:
       PORT: "8787"
       AGENT_PLATFORM_DATA: /data
-      AGENT_DEFAULT_PROVIDER: ollama
       OLLAMA_BASE_URL: http://host.docker.internal:11434/v1
       OLLAMA_MODEL: ${OLLAMA_PULL_MODEL:-llama3.2:3b}
     volumes:

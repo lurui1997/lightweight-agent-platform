@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { nowCst8IsoSeconds } from "./cst8.js";
 import type { AgentDefinition, LlmProfile, RunRecord, Skill } from "./types.js";
 
 const DATA_DIR = process.env.AGENT_PLATFORM_DATA ?? path.join(process.cwd(), "data");
@@ -81,36 +82,26 @@ export async function seedDefaults() {
   const profiles = await store.listProfiles();
 
   if (profiles.length === 0) {
-    const now = new Date().toISOString();
-    const useOllama =
-      process.env.AGENT_DEFAULT_PROVIDER === "ollama" || Boolean(process.env.OLLAMA_MODEL?.trim());
+    const now = nowCst8IsoSeconds();
     const ollamaBase =
       process.env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434/v1";
     const ollamaModel = process.env.OLLAMA_MODEL?.trim() || "llama3.2:3b";
 
     await store.saveProfiles([
-      useOllama
-        ? {
-            id: "default",
-            name: "Ollama (local)",
-            baseUrl: ollamaBase,
-            apiKey: "",
-            model: ollamaModel,
-          }
-        : {
-            id: "default",
-            name: "Default (OpenAI-compatible)",
-            baseUrl: "https://api.openai.com/v1",
-            apiKey: "",
-            model: "gpt-4o-mini",
-          },
+      {
+        id: "default",
+        name: "Ollama (local)",
+        baseUrl: ollamaBase,
+        apiKey: "",
+        model: ollamaModel,
+      },
     ]);
     await store.saveSkills([
       {
         id: "skill-basics",
         name: "Basics",
         description: "通用工作方式：先澄清目标，再分步执行，最后总结。",
-        body: "在执行任务时：\n1. 用简短步骤思考\n2. 需要人类确认时使用 request_human_input\n3. 需要额外指令时调用 invoke_skill 加载技能全文\n",
+        body: "在执行任务时：\n1. 用简短步骤思考\n2. 仅当缺关键信息、有实质风险或必须人工批准时，才用 request_human_input；普通问答与简单计算应直接 complete_turn\n3. 需要额外指令时调用 invoke_skill 加载技能全文\n",
         updatedAt: now,
       },
     ]);
@@ -119,7 +110,7 @@ export async function seedDefaults() {
         id: "agent-default",
         name: "Default agent",
         systemPrompt:
-          "你是一个可靠的助手。需要用户确认或存在风险时，调用 request_human_input。需要遵循特定流程时，用 invoke_skill 加载对应技能。",
+          "你是一个可靠的助手。对能直接回答的问题（含简单计算与常识）请直接给出答案并通过 complete_turn 结束。仅在信息不足、存在实质风险或必须人工批准的操作时，才使用 request_human_input。需要遵循特定流程时，用 invoke_skill 加载对应技能。",
         profileId: "default",
         skillIds: ["skill-basics"],
         maxSteps: 12,

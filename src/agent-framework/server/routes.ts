@@ -1,4 +1,5 @@
 import express from "express";
+import { nowCst8IsoSeconds } from "./cst8.js";
 import { subscribeRun } from "./eventBus.js";
 import { executeRun, resolveHitl } from "./runner.js";
 import { store } from "./store.js";
@@ -96,7 +97,7 @@ apiRouter.post("/runs", async (req, res) => {
   if (!profile) return res.status(404).json({ error: "profile not found" });
 
   const id = crypto.randomUUID();
-  const ts = new Date().toISOString();
+  const ts = nowCst8IsoSeconds();
   const run = {
     id,
     agentId,

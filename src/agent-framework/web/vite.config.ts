@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
+const apiPort = process.env.PORT ?? "8787";
 
 export default defineConfig({
   root: dir,
@@ -11,7 +12,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/api": "http://localhost:8787",
+      "/api": `http://127.0.0.1:${apiPort}`,
     },
   },
   build: {
