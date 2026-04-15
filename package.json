@@ -1,6 +1,7 @@
 {
   "name": "claude",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "dev": "npm run dev --prefix src/agent-framework",
     "deploy": "npm run deploy --prefix src/agent-framework",

@@ -2,6 +2,7 @@
 
 轻量 **Agent 编排与对话平台**：Node（Express）API + React（Vite）控制台，支持 **Skills**、**多模型配置**、**Agent** 定义、**HITL（人在回路）**，以及基于 **SSE** 的运行步骤可观测。实现位于 `src/agent-framework`，本仓库根目录提供便捷 npm 脚本转发。
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=fff)](https://www.typescriptlang.org/)
 [![Node](https://img.shields.io/badge/Node-18%2B-339933?logo=node.js&logoColor=fff)](https://nodejs.org/)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=fff)](https://docs.docker.com/compose/)
@@ -15,6 +16,7 @@
 - [文档与运维](#文档与运维)
 - [仓库布局](#仓库布局)
 - [设计参考（业界项目）](#设计参考业界项目)
+- [许可证](#许可证)
 
 ## 为何做这个项目
 
@@ -99,6 +101,10 @@ Docker 与 Ollama 一键部署、宿主机 Ollama 组合部署、数据目录与
 | 编辑器内 Agent | [Continue](https://github.com/continuedev/continue) | Skills/规则与工具调用的交互参考 |
 | 本地推理 | [Ollama](https://github.com/ollama/ollama) | 本仓库默认开发流中常用的本地模型运行时 |
 
+## 许可证
+
+本仓库在 [MIT License](LICENSE) 下发布。对外分发或部署到生产环境时，建议另行补充 **SECURITY**（漏洞披露）与支持的运行边界说明。
+
 ---
 
-若你仅在私有 monorepo 中使用，可将远程地址换为自己的 `git remote`；对外公开分发前建议自行补充 **LICENSE** 与 **SECURITY** 策略说明。
+若你仅在私有 monorepo 中使用，可将远程地址换为自己的 `git remote`。
