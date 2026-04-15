@@ -1,6 +1,6 @@
-# Lightweight Agent Platform
+# Runroom
 
-轻量 **Agent 编排与对话平台**：Node（Express）API + React（Vite）控制台，支持 **Skills**、**多模型配置**、**Agent** 定义、**HITL（人在回路）**，以及基于 **SSE** 的运行步骤可观测。实现位于 `src/agent-framework`，本仓库根目录提供便捷 npm 脚本转发。
+**Runroom** 是一套轻量的 **Agent 编排与对话平台**：Node（Express）API + React（Vite）控制台，支持 **Skills**、**多模型配置**、**Agent** 定义、**HITL（人在回路）**，以及基于 **SSE** 的运行步骤可观测。实现位于 `src/agent-framework`，本仓库根目录提供便捷 npm 脚本转发。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=fff)](https://www.typescriptlang.org/)
@@ -42,6 +42,8 @@ cd lightweight-agent-platform
 cd src/agent-framework && npm install && cd ../..
 npm run dev
 ```
+
+> **仓库名**：产品名为 **Runroom**；当前 GitHub 仓库 slug 仍为 `lightweight-agent-platform`（克隆目录名与此一致）。若你之后将远程仓库改名为 `runroom`，请自行替换上述 `git clone` 与 `cd` 路径。
 
 - 前端开发：<http://localhost:5173>（`/api` 代理到 API，默认端口 `8787`）
 - API：<http://localhost:8787/api>

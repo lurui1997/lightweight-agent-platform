@@ -1,6 +1,6 @@
-# 轻量 Agent 平台
+# Runroom
 
-位于 `src/agent-framework`：独立前端 + Node API，管理 **Skills**、**模型配置**、**Agent**，执行对话循环，支持 **HITL** 与 **SSE 步骤可观测**。
+本目录为 **Runroom** 的实现：独立前端 + Node API，管理 **Skills**、**模型配置**、**Agent**，执行对话循环，支持 **HITL** 与 **SSE 步骤可观测**。
 
 **运维**（端口、环境变量、健康检查、数据备份、Docker、故障排查、扩缩容注意）：见 [docs/运维手册.md](docs/运维手册.md)。
 

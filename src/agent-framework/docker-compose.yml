@@ -1,4 +1,4 @@
-# Ollama + Agent 平台（首次会拉取模型，可能需要几分钟）
+# Runroom: Ollama + 应用（首次会拉取模型，可能需要几分钟）
 # 使用：docker compose up --build
 # 打开：http://localhost:8787
 # 换模型：OLLAMA_PULL_MODEL=qwen2.5:3b docker compose up --build

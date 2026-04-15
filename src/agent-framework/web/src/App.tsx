@@ -264,7 +264,7 @@ export function App() {
     <div className="app">
       <div className="top">
         <div>
-          <h1>轻量 Agent 框架</h1>
+          <h1>Runroom</h1>
           <p className="sub">
             独立前端 · Skills / 模型配置 / Agent 管理 · HITL · OpenAI 兼容端点 · 步骤级可观测（SSE）
           </p>
