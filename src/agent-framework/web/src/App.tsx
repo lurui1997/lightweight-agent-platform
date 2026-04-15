@@ -53,6 +53,81 @@ type RunRecord = {
 
 type Tab = "console" | "agents" | "skills" | "profiles";
 
+const RECENT_RUNS_INITIAL = 5;
+const RECENT_RUNS_STEP = 12;
+const TIMELINE_TAIL_DEFAULT = 12;
+const TIMELINE_TAIL_STEP = 24;
+const RUN_PREVIEW_CHARS = 52;
+
+function truncOneLine(s: string, max: number) {
+  const t = s.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  return `${t.slice(0, Math.max(0, max - 1))}…`;
+}
+
+function shortRunId(id: string) {
+  return id.length <= 10 ? id : `${id.slice(0, 8)}…`;
+}
+
+function summarizeEvent(ev: RunEvent): string {
+  const d = ev.detail;
+  switch (ev.type) {
+    case "run_started":
+      return `Agent ${String(d.agentId ?? "")} · 配置 ${String(d.profileId ?? "")}`;
+    case "llm_request": {
+      const model = String(d.model ?? "");
+      const n = typeof d.messageCount === "number" ? d.messageCount : "?";
+      return `请求 LLM · ${model} · ${n} 条消息`;
+    }
+    case "llm_response": {
+      const content = typeof d.content === "string" ? d.content : "";
+      const calls = Array.isArray(d.tool_calls) ? d.tool_calls : [];
+      const names = calls
+        .map((c) => (c && typeof c === "object" && "name" in c ? String((c as { name?: string }).name ?? "") : ""))
+        .filter(Boolean);
+      const tail = names.length ? ` → 工具：${names.join(", ")}` : "";
+      if (content.trim()) return `${truncOneLine(content, 72)}${tail}`;
+      return names.length ? `仅工具调用${tail}` : "(空输出)";
+    }
+    case "tool_planned": {
+      const name = String(d.name ?? "");
+      const args = d.arguments;
+      const argsStr =
+        args && typeof args === "object" ? truncOneLine(JSON.stringify(args), 100) : String(args ?? "");
+      return `${name}${argsStr ? ` · ${argsStr}` : ""}`;
+    }
+    case "tool_result": {
+      const name = String(d.name ?? "");
+      if (d.error) return `${name} · 错误：${truncOneLine(String(d.error), 80)}`;
+      if (typeof d.skillId === "string") return `${name} · 技能 ${d.skillId}`;
+      if (typeof d.answer === "string") return `${name} · ${truncOneLine(d.answer, 72)}`;
+      if (typeof d.feedback === "string") return `${name} · ${truncOneLine(d.feedback, 72)}`;
+      return name || "tool_result";
+    }
+    case "skill_loaded": {
+      const id = String(d.skillId ?? "");
+      const ok = d.found === true ? "已加载" : "未找到";
+      const chars = typeof d.chars === "number" ? `${d.chars} 字符` : "";
+      return `${id} · ${ok}${chars ? ` · ${chars}` : ""}`;
+    }
+    case "tool_json_leak_nudge":
+      return truncOneLine(String(d.note ?? "已插入纠偏提示，继续请求模型"), 96);
+    case "hitl_required":
+      return truncOneLine(String(d.question ?? "需要人工确认"), 96);
+    case "hitl_resolved": {
+      const ok = d.approved === true ? "已批准" : "已拒绝 / 修改";
+      const msg = typeof d.message === "string" && d.message.trim() ? ` · ${truncOneLine(d.message, 48)}` : "";
+      return `${ok}${msg}`;
+    }
+    case "run_completed":
+      return truncOneLine(String(d.answer ?? ""), 96);
+    case "run_failed":
+      return truncOneLine(String(d.error ?? "失败"), 96);
+    default:
+      return truncOneLine(JSON.stringify(d), 88);
+  }
+}
+
 function pill(status: string) {
   if (status === "completed") return "pill ok";
   if (status === "awaiting_hitl") return "pill wait";
@@ -74,6 +149,8 @@ export function App() {
   const [liveRun, setLiveRun] = useState<RunRecord | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [hitlNote, setHitlNote] = useState("");
+  const [runListLimit, setRunListLimit] = useState(RECENT_RUNS_INITIAL);
+  const [timelineTailSize, setTimelineTailSize] = useState(TIMELINE_TAIL_DEFAULT);
 
   const refresh = async () => {
     setErr(null);
@@ -108,6 +185,10 @@ export function App() {
       /* browser auto-reconnect; keep quiet */
     };
     return () => es.close();
+  }, [activeRunId]);
+
+  useEffect(() => {
+    setTimelineTailSize(TIMELINE_TAIL_DEFAULT);
   }, [activeRunId]);
 
   useEffect(() => {
@@ -161,6 +242,23 @@ export function App() {
     () => profiles.map((p) => ({ id: p.id, label: `${p.name} (${p.model})` })),
     [profiles]
   );
+
+  const agentNameById = useMemo(() => Object.fromEntries(agents.map((a) => [a.id, a.name])), [agents]);
+
+  const sortedRuns = useMemo(
+    () =>
+      [...runs].sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      ),
+    [runs]
+  );
+
+  const visibleRuns = sortedRuns.slice(0, runListLimit);
+  const runsHidden = Math.max(0, sortedRuns.length - visibleRuns.length);
+
+  const timelineSliceStart = Math.max(0, events.length - timelineTailSize);
+  const timelineVisible = events.slice(timelineSliceStart);
+  const timelineHiddenOlder = timelineSliceStart;
 
   return (
     <div className="app">
@@ -222,11 +320,11 @@ export function App() {
 
             <h2 style={{ marginTop: 16 }}>最近运行</h2>
             <div className="list">
-              {runs.slice(0, 12).map((r) => (
+              {visibleRuns.map((r) => (
                 <button
                   key={r.id}
                   type="button"
-                  className="item"
+                  className={`item${activeRunId === r.id ? " item-active" : ""}`}
                   style={{ textAlign: "left", cursor: "pointer", width: "100%" }}
                   onClick={() => {
                     setActiveRunId(r.id);
@@ -234,14 +332,40 @@ export function App() {
                     setLiveRun(r);
                   }}
                 >
-                  <div className="row" style={{ justifyContent: "space-between" }}>
-                    <strong>{r.userMessage.slice(0, 80)}{r.userMessage.length > 80 ? "…" : ""}</strong>
-                    <span className={pill(r.status)}>{r.status}</span>
+                  <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                    <strong style={{ flex: 1, minWidth: 0 }}>
+                      {truncOneLine(r.userMessage, RUN_PREVIEW_CHARS)}
+                    </strong>
+                    <span className={pill(r.status)} style={{ flexShrink: 0 }}>
+                      {r.status}
+                    </span>
                   </div>
-                  <div className="muted">{formatCst8DateTime(r.createdAt)} · {r.id}</div>
+                  <div className="muted">
+                    {formatCst8DateTime(r.createdAt)} · {agentNameById[r.agentId] ?? r.agentId} ·{" "}
+                    {shortRunId(r.id)}
+                  </div>
                 </button>
               ))}
             </div>
+            {runsHidden > 0 ? (
+              <button
+                className="ghost"
+                type="button"
+                style={{ marginTop: 10, width: "100%" }}
+                onClick={() => setRunListLimit((n) => n + RECENT_RUNS_STEP)}
+              >
+                显示更多（还有 {runsHidden} 条）
+              </button>
+            ) : sortedRuns.length > RECENT_RUNS_INITIAL ? (
+              <button
+                className="ghost"
+                type="button"
+                style={{ marginTop: 10, width: "100%" }}
+                onClick={() => setRunListLimit(RECENT_RUNS_INITIAL)}
+              >
+                收起列表
+              </button>
+            ) : null}
           </div>
 
           <div className="card">
@@ -268,16 +392,51 @@ export function App() {
                   </div>
                 ) : null}
 
-                <div className="timeline" style={{ marginTop: 12 }}>
-                  {events.map((ev) => (
-                    <div key={ev.id} className="ev">
-                      <div className="t">
-                        {formatCst8DateTime(ev.ts)} · step {ev.step}
+                <div className="muted" style={{ marginTop: 12, marginBottom: 6 }}>
+                  时间线默认展示最近 {timelineTailSize} 条；共 {events.length} 条事件
+                  {timelineHiddenOlder > 0 ? `（已隐藏较早的 ${timelineHiddenOlder} 条）` : ""}
+                </div>
+                {timelineHiddenOlder > 0 ? (
+                  <button
+                    className="ghost"
+                    type="button"
+                    style={{ marginBottom: 10, width: "100%" }}
+                    onClick={() =>
+                      setTimelineTailSize((n) => Math.min(events.length, n + TIMELINE_TAIL_STEP))
+                    }
+                  >
+                    加载更早的事件（+{Math.min(TIMELINE_TAIL_STEP, timelineHiddenOlder)}）
+                  </button>
+                ) : events.length > TIMELINE_TAIL_DEFAULT ? (
+                  <button
+                    className="ghost"
+                    type="button"
+                    style={{ marginBottom: 10, width: "100%" }}
+                    onClick={() => setTimelineTailSize(TIMELINE_TAIL_DEFAULT)}
+                  >
+                    仅保留最近 {TIMELINE_TAIL_DEFAULT} 条
+                  </button>
+                ) : null}
+                <div className="timeline" style={{ marginTop: 4 }}>
+                  {timelineVisible.map((ev) => {
+                    const hi =
+                      ev.type === "run_failed" ||
+                      ev.type === "hitl_required" ||
+                      ev.type === "run_completed";
+                    return (
+                      <div key={ev.id} className={`ev${hi ? " ev-important" : ""}`}>
+                        <div className="t">
+                          {formatCst8DateTime(ev.ts)} · step {ev.step}
+                        </div>
+                        <div className="k">{ev.type}</div>
+                        <div className="ev-summary">{summarizeEvent(ev)}</div>
+                        <details className="ev-details">
+                          <summary>完整 JSON</summary>
+                          <pre className="pre">{JSON.stringify(ev.detail, null, 2)}</pre>
+                        </details>
                       </div>
-                      <div className="k">{ev.type}</div>
-                      <pre className="pre">{JSON.stringify(ev.detail, null, 2)}</pre>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {liveRun?.status === "awaiting_hitl" && liveRun.hitl ? (

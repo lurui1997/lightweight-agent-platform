@@ -63,6 +63,7 @@ export type RunEvent = {
     | "tool_planned"
     | "tool_result"
     | "skill_loaded"
+    | "tool_json_leak_nudge"
     | "hitl_required"
     | "hitl_resolved"
     | "run_completed"

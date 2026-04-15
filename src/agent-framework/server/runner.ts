@@ -47,7 +47,28 @@ function buildSystemPrompt(agent: AgentDefinition, skills: Skill[]) {
     "- invoke_skill: 需要遵循某条技能全文时调用。",
     "- request_human_input: 仅在确实缺关键信息、存在实质风险、或必须人工批准的操作时使用；不要用于可直接作答的事实、口算/简单计算、常识与一般问答。",
     "- complete_turn: 给出最终答复时调用；能直接回答时应优先用本工具结束，而不是 request_human_input。",
+    "- 在 invoke_skill 的工具结果出现后：下一步必须调用 complete_turn(answer: \"…\") 结束；禁止仅在 assistant 正文中输出 {\"name\":…}、{\"parameters\":…} 等函数 JSON 代替答复。",
   ].join("\n");
+}
+
+/** 小模型常在 tool 轮之后把伪工具调用写进 content；不能当作最终用户可见答案。 */
+function looksLikeToolCallJsonLeak(content: string): boolean {
+  const t = content.trim();
+  if (!t.startsWith("{")) return false;
+  try {
+    const o = JSON.parse(t) as Record<string, unknown>;
+    if (typeof o !== "object" || o === null) return false;
+    const name = o.name;
+    if (typeof name === "string" && ["invoke_skill", "complete_turn", "request_human_input"].includes(name)) {
+      return true;
+    }
+    if ("parameters" in o && o.parameters !== null && typeof o.parameters === "object") {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
 }
 
 async function appendEvent(run: RunRecord, event: RunEvent) {
@@ -124,6 +145,7 @@ export async function executeRun(runId: string) {
 
   let step = run.events.filter((e) => e.type === "llm_request").length;
   const started = run.events.some((e) => e.type === "run_started");
+  let toolJsonLeakNudges = 0;
 
   try {
     if (!started) {
@@ -170,7 +192,33 @@ export async function executeRun(runId: string) {
 
       const calls = assistantMsg.tool_calls ?? [];
       if (calls.length === 0) {
-        const answer = assistantMsg.content?.trim() || "(empty model output)";
+        const raw = assistantMsg.content ?? "";
+        const content = raw.trim();
+        const prior = messages.length >= 2 ? messages[messages.length - 2] : undefined;
+        const afterTool = prior?.role === "tool";
+        const leak = content && looksLikeToolCallJsonLeak(raw);
+        if (afterTool && leak && toolJsonLeakNudges < 2) {
+          toolJsonLeakNudges += 1;
+          await appendEvent(
+            run,
+            ev(runId, step, "tool_json_leak_nudge", {
+              note: "模型在工具结果后输出了伪函数 JSON，已插入纠偏提示并继续对话。",
+            })
+          );
+          messages.push({
+            role: "user",
+            content:
+              "【框架纠偏】上一条 assistant 消息疑似把工具调用写进了正文。请改为调用 complete_turn，在参数 answer 中写入对用户的完整自然语言答复（不要输出 JSON 或函数名）。",
+          });
+          run.messages = [
+            { role: "system", content: system },
+            ...messages.filter((m) => m.role !== "system"),
+          ];
+          await store.saveRun(run);
+          step += 1;
+          continue;
+        }
+        const answer = content || "(empty model output)";
         run.status = "completed";
         run.finalAnswer = answer;
         await appendEvent(run, ev(runId, step, "run_completed", { answer }));
