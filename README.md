@@ -37,13 +37,11 @@
 **前置**：Node.js 18+；若走本地模型路径，需本机或容器内 [Ollama](https://ollama.com/) 等支持 **function calling** 的推理端点。
 
 ```bash
-git clone https://github.com/lurui1997/lightweight-agent-platform.git
-cd lightweight-agent-platform
+git clone https://github.com/lurui1997/runroom.git
+cd runroom
 cd src/agent-framework && npm install && cd ../..
 npm run dev
 ```
-
-> **仓库名**：产品名为 **Runroom**；当前 GitHub 仓库 slug 仍为 `lightweight-agent-platform`（克隆目录名与此一致）。若你之后将远程仓库改名为 `runroom`，请自行替换上述 `git clone` 与 `cd` 路径。
 
 - 前端开发：<http://localhost:5173>（`/api` 代理到 API，默认端口 `8787`）
 - API：<http://localhost:8787/api>
